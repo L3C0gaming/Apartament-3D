@@ -1,0 +1,282 @@
+
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <title>Apartament - Tur 3D Interactiv (Modern)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html,body{height:100%;margin:0;overflow:hidden;font-family:Arial}
+    #ui{position:absolute;left:10px;top:10px;background:rgba(255,255,255,0.9);padding:10px;border-radius:8px;z-index:2}
+    #help{position:absolute;right:10px;top:10px;background:rgba(255,255,255,0.9);padding:8px;border-radius:8px;z-index:2;max-width:220px}
+    button{margin:4px;padding:6px 8px}
+    #legend{font-size:13px;margin-top:6px}
+  </style>
+</head>
+<body>
+<div id="ui">
+  <div><strong>Tur 3D - Apartament (Modern)</strong></div>
+  <div style="margin-top:6px">WASD sau săgeți = mișcare (first-person). Click pe obiecte pentru interacțiune.</div>
+  <div style="margin-top:6px">
+    <button id="fp">First-person</button>
+    <button id="orbit">Orbit</button>
+    <button id="reset">Reset camera</button>
+  </div>
+  <div id="legend">
+    <div><strong>Camere (estimativ):</strong></div>
+    <div>1,2 = dormitoare, 3 = living, 4 = bucătărie, 5 = dining, 6,7 = băi, 8 = debara, 9 = hol</div>
+  </div>
+</div>
+<div id="help">
+  <div><strong>Interacțiuni:</strong></div>
+  <ul>
+    <li>Click pe uși/dulapuri → se deschid</li>
+    <li>Scroll = zoom (orbit)</li>
+    <li>Apasă "First-person" pentru navigare tip walking</li>
+  </ul>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/examples/js/controls/PointerLockControls.js"></script>
+<script>
+// Scene + renderer
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeceff1);
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Lights
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
+hemi.position.set(0,50,0);
+scene.add(hemi);
+const dir = new THREE.DirectionalLight(0xffffff, 0.6);
+dir.position.set(10,20,10);
+scene.add(dir);
+
+// Units: 1 unit = 1 meter
+// Create floor plane larger than apartment for context
+const floorMat = new THREE.MeshStandardMaterial({color:0xf7f7f7});
+const floorGeo = new THREE.PlaneGeometry(30,30);
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2;
+scene.add(floor);
+
+// Helper to build walls (thin boxes)
+function addWall(x,z,w,h,rot=0){ 
+  const g = new THREE.BoxGeometry(w, h, 0.12);
+  const m = new THREE.MeshStandardMaterial({color:0xffffff});
+  const mesh = new THREE.Mesh(g,m);
+  mesh.position.set(x, h/2, z);
+  mesh.rotation.y = rot;
+  scene.add(mesh);
+  return mesh;
+}
+
+// Based on plan measurements visible on your schiță, we create rooms in approximate layout.
+// Coordinates chosen to approximate the plan's relative positions.
+// Room dimensions are taken from labels on the plan (meters).
+
+// Living (room 3): 3.57 x 4.62 (width x depth)
+const livingW = 3.57, livingD = 4.62;
+const livingCenter = {x: -2.5, z: -5.5};
+const livingFloor = new THREE.Mesh(new THREE.BoxGeometry(livingW,0.02,livingD), new THREE.MeshStandardMaterial({color:0xe8e8e8}));
+livingFloor.position.set(livingCenter.x, 0.01, livingCenter.z);
+scene.add(livingFloor);
+
+// Bedroom1 (room1): 2.74 x 3.52
+const b1W = 2.74, b1D = 3.52;
+const b1Center = {x: -2.5, z: -1.4};
+const b1Floor = new THREE.Mesh(new THREE.BoxGeometry(b1W,0.02,b1D), new THREE.MeshStandardMaterial({color:0xf6f6f6}));
+b1Floor.position.set(b1Center.x,0.01,b1Center.z);
+scene.add(b1Floor);
+
+// Bedroom2 (room2): 3.60 x 3.20
+const b2W = 3.6, b2D = 3.2;
+const b2Center = {x: 1.6, z: -1.4};
+const b2Floor = new THREE.Mesh(new THREE.BoxGeometry(b2W,0.02,b2D), new THREE.MeshStandardMaterial({color:0xfafafa}));
+b2Floor.position.set(b2Center.x,0.01,b2Center.z);
+scene.add(b2Floor);
+
+// Kitchen (room4): 3.01 x 3.10 (positioned right side)
+const kW = 3.01, kD = 3.10;
+const kCenter = {x: 3.5, z: 1.8};
+const kFloor = new THREE.Mesh(new THREE.BoxGeometry(kW,0.02,kD), new THREE.MeshStandardMaterial({color:0xf3f3f3}));
+kFloor.position.set(kCenter.x,0.01,kCenter.z);
+scene.add(kFloor);
+
+// Dining (room5): 2.50 x 5.07 (long strip near center)
+const dW = 2.5, dD = 5.07;
+const dCenter = {x: 0.5, z: 1.0};
+const dFloor = new THREE.Mesh(new THREE.BoxGeometry(dW,0.02,dD), new THREE.MeshStandardMaterial({color:0xf7f7f7}));
+dFloor.position.set(dCenter.x,0.01,dCenter.z);
+scene.add(dFloor);
+
+// Hall (room9) - approximate area and path
+const hall = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.02,3.0), new THREE.MeshStandardMaterial({color:0xf8f8f8}));
+hall.position.set(0.2,0.01,-0.6);
+scene.add(hall);
+
+// Walls (outer perimeter) - rough bounding box around layout
+addWall(-2.5, -8.6, 10.5, 3.0); // back wall
+addWall(-7.6, -1.4, 0.2, 3.0); // left outer
+addWall(4.6, -1.4, 0.2, 3.0); // right outer
+addWall(-2.5, 3.2, 10.5, 3.0); // front wall
+
+// Internal walls (approx)
+addWall(-0.3, -3.5, 0.2, 3.0); // between living and hall
+addWall(1.4, -0.2, 0.2, 3.0); // between bedrooms and dining
+
+// Furniture builder helper (simple boxes) - modern neutral colors
+function furniture(x,y,z,dx,dy,dz,color=0x8d8d8d){ 
+  const g = new THREE.BoxGeometry(dx,dy,dz);
+  const m = new THREE.MeshStandardMaterial({color: color});
+  const mesh = new THREE.Mesh(g,m);
+  mesh.position.set(x,y + dy/2, z);
+  scene.add(mesh);
+  return mesh;
+}
+
+// Living furniture: sofa, coffee table, TV on stand
+furniture(livingCenter.x - 0.5, 0, livingCenter.z + 1.0, 3.2, 0.8, 1.2, 0x6b4f3d); // sofa
+furniture(livingCenter.x + 1.6, 0.6, livingCenter.z -1.2, 2.0, 1.2, 0.2, 0x000000); // tv
+furniture(livingCenter.x - 0.8, 0, livingCenter.z -0.2, 1.0, 0.4, 0.6, 0x99795c); // coffee table
+
+// Dining: table + chairs
+furniture(dCenter.x, 0, dCenter.z -1.0, 1.6, 0.75, 1.2, 0x9e7b5f);
+furniture(dCenter.x, 0, dCenter.z +1.2, 1.0, 0.4, 0.6, 0x7f7f7f);
+
+// Kitchen: counters, fridge, oven, microwave box
+furniture(kCenter.x -1.0, 0, kCenter.z, 2.0, 0.95, 0.6, 0xdedede); // counter
+const fridge = furniture(kCenter.x +1.0, 0, kCenter.z -0.8, 0.9, 1.8, 0.9, 0xffffff);
+const oven = furniture(kCenter.x +0.2, 0, kCenter.z -0.8, 0.7, 0.9, 0.7, 0x333333);
+const micro = furniture(kCenter.x +0.2, 1.0, kCenter.z -0.1, 0.5, 0.3, 0.4, 0x222222);
+
+// Bedrooms: beds and wardrobe
+furniture(b1Center.x, 0, b1Center.z, 2.2, 0.6, 1.6, 0x7d5a57); // bed room1
+const w1 = furniture(b1Center.x -1.0, 0, b1Center.z +0.8, 0.8, 1.8, 0.6, 0x8c8c8c); // wardrobe
+furniture(b2Center.x, 0, b2Center.z, 2.2, 0.6, 1.6, 0x6b4f3d); // bed room2
+const w2 = furniture(b2Center.x +1.2, 0, b2Center.z -0.6, 0.9, 1.8, 0.6, 0x8c8c8c);
+
+// Bathrooms: small fixtures
+furniture(2.8, 0, -0.6, 0.8, 0.5, 0.8, 0xffffff); // wc area
+furniture(2.8, 0, 0.6, 1.0, 0.6, 0.6, 0xffffff); // sink area
+
+// Debara (storage) small box
+furniture(-0.6, 0, 2.0, 0.8, 1.8, 0.8, 0xbdbdbd);
+
+// Make some objects interactive: doors/wardrobes - we will add simple pivot rotation on click
+const clickable = [];
+
+// Simple door object example (placed between hall and living)
+const doorGeo = new THREE.BoxGeometry(0.06, 2.0, 0.9);
+const doorMat = new THREE.MeshStandardMaterial({color:0x6b6b6b});
+const doorMesh = new THREE.Mesh(doorGeo, doorMat);
+doorMesh.position.set(-1.2, 1.0, -3.3);
+doorMesh.userData = {isDoor:true, open:false, hinge: new THREE.Vector3(-0.45,0,0)};
+scene.add(doorMesh);
+clickable.push(doorMesh);
+
+// Wardrobe doors as clickable (w1 and w2) - attach userData
+w1.userData = {isDoor:true, open:false, hinge: new THREE.Vector3(-0.4,0,0)};
+w2.userData = {isDoor:true, open:false, hinge: new THREE.Vector3(-0.4,0,0)};
+clickable.push(w1); clickable.push(w2);
+
+// Raycaster for clicks
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+function onClick(e){
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = - (e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickable, false);
+  if(hits.length>0){
+    const obj = hits[0].object;
+    obj.userData.open = !obj.userData.open;
+  }
+}
+window.addEventListener('click', onClick);
+
+// Camera modes: orbit & first-person (pointer lock)
+const orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+orbitControls.enableDamping = true;
+orbitControls.target.set(0,1,0);
+camera.position.set(0,4,8);
+orbitControls.update();
+
+// PointerLock controls for first-person movement
+const pointerControls = new THREE.PointerLockControls(camera, document.body);
+let move = {forward:0,back:0,left:0,right:0};
+let velocity = new THREE.Vector3();
+const onKeyDown = function(e){
+  switch(e.code){
+    case 'ArrowUp': case 'KeyW': move.forward=1; break;
+    case 'ArrowLeft': case 'KeyA': move.left=1; break;
+    case 'ArrowDown': case 'KeyS': move.back=1; break;
+    case 'ArrowRight': case 'KeyD': move.right=1; break;
+  }
+};
+const onKeyUp = function(e){
+  switch(e.code){
+    case 'ArrowUp': case 'KeyW': move.forward=0; break;
+    case 'ArrowLeft': case 'KeyA': move.left=0; break;
+    case 'ArrowDown': case 'KeyS': move.back=0; break;
+    case 'ArrowRight': case 'KeyD': move.right=0; break;
+  }
+};
+document.addEventListener('keydown', onKeyDown); document.addEventListener('keyup', onKeyUp);
+
+let mode = 'orbit';
+document.getElementById('fp').addEventListener('click', ()=>{
+  mode = 'fp';
+  pointerControls.lock();
+});
+document.getElementById('orbit').addEventListener('click', ()=>{
+  mode = 'orbit';
+  pointerControls.unlock();
+  camera.position.set(0,4,8);
+});
+document.getElementById('reset').addEventListener('click', ()=>{ camera.position.set(0,4,8); orbitControls.target.set(0,1,0); orbitControls.update(); });
+
+// Animation loop
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  orbitControls.enableRotate = (mode === 'orbit');
+  if(mode === 'fp' && pointerControls.isLocked){
+    // simple movement
+    const speed = 4.0;
+    velocity.set(0,0,0);
+    if(move.forward) velocity.z -= speed * delta;
+    if(move.back) velocity.z += speed * delta;
+    if(move.left) velocity.x -= speed * delta;
+    if(move.right) velocity.x += speed * delta;
+    pointerControls.moveRight(velocity.x * delta * 60);
+    pointerControls.moveForward(velocity.z * delta * 60);
+  }
+
+  // animate clickable doors/wardrobes
+  clickable.forEach(obj=>{
+    if(obj.userData && obj.userData.isDoor){
+      const target = obj.userData.open ? Math.PI/2 : 0;
+      // rotate around Y using hinge offset (simple approximation)
+      obj.rotation.y += (target - obj.rotation.y) * 0.1;
+    }
+  });
+
+  orbitControls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+// Handle resizing
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
